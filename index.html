@@ -848,7 +848,10 @@ $("again-new").addEventListener("click", () => location.reload());
 
 /* ==================== ÇOK CİHAZLI ODA MODU ==================== */
 S.mode = "local";
-const HAS_STORE = !!(window.storage && typeof window.storage.get === "function");
+const SUPABASE_URL = "https://wcjrjqtcdftmadlglijl.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjanJqcXRjZGZ0bWFkbGdsaWpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc5MDk1OTgsImV4cCI6MjEwMzQ4NTU5OH0.M7RDnWet-oiEBieUqdJRNTsLvEqwnkB0Pwz68dHW25o";
+const SB_REST = SUPABASE_URL + "/rest/v1";
+const SB_HEADERS = {apikey:SUPABASE_ANON_KEY, Authorization:"Bearer " + SUPABASE_ANON_KEY, "Content-Type":"application/json"};
 const R = {code:null, pid:null, name:null, phase:"lobby", reveal:null, final:null,
            seen:{}, sent:{}, poll:null, rendered:null, state:null};
 
@@ -861,18 +864,41 @@ function code4(){
   for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
   return s;
 }
+
+/* room/guess state is shared via the Supabase oyun_kv table; "me:" keys
+   (which device you are) stay local to the browser instead */
 async function sget(k, shared){
-  try { const r = await window.storage.get(k, shared !== false); return r ? JSON.parse(r.value) : null; }
-  catch (e) { return null; }
+  if (shared === false) {
+    try { const v = localStorage.getItem("kv:" + k); return v ? JSON.parse(v) : null; }
+    catch (e) { return null; }
+  }
+  try {
+    const r = await fetch(SB_REST + "/oyun_kv?key=eq." + encodeURIComponent(k) + "&select=value", {headers:SB_HEADERS});
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length ? rows[0].value : null;
+  } catch (e) { return null; }
 }
 async function sset(k, v, shared){
-  try { const r = await window.storage.set(k, JSON.stringify(v), shared !== false); return !!r; }
-  catch (e) { return false; }
+  if (shared === false) {
+    try { localStorage.setItem("kv:" + k, JSON.stringify(v)); return true; }
+    catch (e) { return false; }
+  }
+  try {
+    const r = await fetch(SB_REST + "/oyun_kv", {
+      method:"POST",
+      headers:Object.assign({}, SB_HEADERS, {Prefer:"resolution=merge-duplicates,return=minimal"}),
+      body:JSON.stringify({key:k, value:v, updated_at:new Date().toISOString()})
+    });
+    return r.ok;
+  } catch (e) { return false; }
 }
 async function slist(prefix){
   try {
-    const r = await window.storage.list(prefix, true);
-    return (r && r.keys ? r.keys : []).map(k => typeof k === "string" ? k : (k && k.key) || "");
+    const r = await fetch(SB_REST + "/oyun_kv?key=like." + encodeURIComponent(prefix) + "*&select=key", {headers:SB_HEADERS});
+    if (!r.ok) return [];
+    const rows = await r.json();
+    return rows.map(row => row.key);
   } catch (e) { return []; }
 }
 function stopPoll(){ if (R.poll) { clearInterval(R.poll); R.poll = null; } }
@@ -895,13 +921,6 @@ $("m-join").addEventListener("click", () => { show("s-join"); });
 $("setup-back").addEventListener("click", () => { S.mode = "local"; show("s-mode"); });
 $("join-back").addEventListener("click", () => show("s-mode"));
 
-if (!HAS_STORE) {
-  $("m-host").disabled = true;
-  $("m-join").disabled = true;
-  $("store-warn").style.display = "block";
-  $("store-warn").textContent =
-    "Oda modu ortak bir depolama gerektiriyor ve yalnızca Claude üzerinden yayınlanan sürümde çalışıyor. Dosyayı kendi sunucuna yüklediysen tek cihaz modunu kullan.";
-}
 
 /* ---------- moderatör: oda ---------- */
 async function createRoom(){
