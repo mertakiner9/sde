@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAP ve Data Ekibi — Tahmin Oyunu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#00301A;
+  --ink-2:#014A29;
+  --ink-3:#016034;
+  --green:#00963E;
+  --green-bright:#4ED784;
+  --cream:#FFFFFF;
+  --cream-dim:#A6C6B2;
+  --accent:#FFFFFF;
+  --on-accent:#00301A;
+  --pale:#BDEBD0;
+  --rad:18px;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #027A3C 0%, transparent 62%),
+    var(--ink);
+  color:var(--cream);
+  font-family:var(--body);
+  -webkit-font-smoothing:antialiased;
+  min-height:100dvh;
+  padding:22px 16px 48px;
+  display:flex;
+  justify-content:center;
+}
+.wrap{width:100%;max-width:760px}
+
+/* ---------- shared bits ---------- */
+.eyebrow{
+  font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--green-bright);font-weight:700;
+}
+h1{
+  font-family:var(--display);
+  font-weight:800;
+  font-size:clamp(38px,9vw,64px);
+  line-height:.92;
+  letter-spacing:-.03em;
+  margin:6px 0 10px;
+}
+h1 em{font-style:normal;color:var(--green-bright)}
+h2{
+  font-family:var(--display);font-weight:800;letter-spacing:-.02em;
+  font-size:clamp(24px,5vw,34px);line-height:1.05;
+}
+.sub{color:var(--cream-dim);font-size:15px;line-height:1.5;max-width:52ch}
+.panel{
+  background:var(--ink-2);
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:var(--rad);
+  padding:20px;
+}
+.btn{
+  font-family:var(--body);font-weight:700;font-size:16px;
+  border:none;border-radius:999px;padding:15px 26px;cursor:pointer;
+  background:var(--accent);color:var(--on-accent);
+  transition:transform .12s ease, filter .12s ease;
+  width:100%;
+}
+.btn:hover{filter:brightness(.93)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{background:#0d4429;color:#5f8a72;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--cream);border:1px solid rgba(255,255,255,.3)}
+.btn-ghost:hover{background:rgba(255,255,255,.09);filter:none}
+.btn-coral{background:var(--green-bright);color:var(--on-accent)}
+.btn-row{display:flex;gap:10px;margin-top:14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--green-bright);outline-offset:3px}
+.screen{display:none;animation:rise .35s ease both}
+.screen.on{display:block}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---------- setup ---------- */
+.head{margin-bottom:22px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+@media(max-width:480px){.names{grid-template-columns:1fr}}
+.name-in{
+  background:var(--ink);border:1px solid rgba(255,255,255,.18);
+  color:var(--cream);font-family:var(--body);font-size:15px;
+  border-radius:12px;padding:13px 14px;width:100%;
+}
+.name-in::placeholder{color:#6d9781}
+.label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-dim);font-weight:700;margin-bottom:10px;display:block}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  background:var(--ink);border:1px solid rgba(255,255,255,.18);color:var(--cream);
+  border-radius:999px;padding:10px 18px;font-family:var(--body);font-size:15px;font-weight:500;cursor:pointer;
+}
+.chip[aria-pressed="true"]{background:var(--cream);color:var(--ink);border-color:var(--cream);font-weight:700}
+details{margin-top:16px}
+summary{cursor:pointer;font-size:14px;color:var(--green-bright);font-weight:700;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+ ";}
+details[open] summary::before{content:"\2212 ";}
+.custom-grid{display:grid;gap:10px;margin-top:12px}
+.custom-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.custom-list{margin-top:10px;display:grid;gap:8px}
+.custom-item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px}
+.custom-item button{background:none;border:none;color:var(--green-bright);cursor:pointer;font-size:20px;line-height:1;font-family:var(--body)}
+.err{color:var(--pale);font-size:14px;margin-top:10px;min-height:20px}
+
+/* ---------- round ---------- */
+.topbar{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px}
+.qcard{
+  background:linear-gradient(180deg,var(--ink-3),var(--ink-2));
+  border:1px solid rgba(255,255,255,.3);
+  border-radius:var(--rad);padding:26px 22px;margin-bottom:18px;
+}
+.qtext{font-family:var(--display);font-weight:700;font-size:clamp(21px,4.4vw,29px);line-height:1.2;letter-spacing:-.015em}
+.qunit{margin-top:12px;font-size:13px;color:var(--green-bright);letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pcard{
+  background:var(--ink-2);border:1px solid rgba(255,255,255,.16);border-radius:14px;
+  padding:15px 14px;text-align:left;cursor:pointer;color:var(--cream);
+  font-family:var(--body);font-size:16px;font-weight:500;
+  display:flex;align-items:center;gap:11px;transition:border-color .15s,background .15s;
+}
+.pcard:hover{border-color:var(--cream)}
+.pcard .dot{
+  width:30px;height:30px;border-radius:50%;flex:0 0 30px;
+  display:grid;place-items:center;font-size:13px;font-weight:700;
+  background:var(--ink-3);color:var(--cream);
+}
+.pcard.locked{background:rgba(78,215,132,.14);border-color:rgba(78,215,132,.55)}
+.pcard.locked .dot{background:var(--green-bright);color:#00301A}
+.pcard.locked .nm{color:var(--green-bright)}
+.progress{margin:18px 0 12px;font-size:14px;color:var(--cream-dim);text-align:center}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(0,32,17,.97);display:none;place-items:center;padding:24px;z-index:50}
+.modal.on{display:grid;animation:rise .2s ease both}
+.modal-in{width:100%;max-width:440px;text-align:center}
+.mname{font-family:var(--display);font-weight:800;font-size:clamp(30px,7vw,44px);letter-spacing:-.02em;margin-bottom:4px}
+.mq{color:var(--cream-dim);font-size:15px;line-height:1.4;margin-bottom:22px}
+.guess-in{
+  width:100%;background:transparent;border:none;border-bottom:3px solid var(--cream);
+  color:var(--cream);font-family:var(--display);font-weight:800;
+  font-size:clamp(44px,13vw,72px);text-align:center;padding:6px 0 10px;
+  font-variant-numeric:tabular-nums;
+}
+.guess-in::placeholder{color:#2f6a48}
+.munit{color:var(--green-bright);font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-top:10px}
+.mhint{color:#7ba58c;font-size:13px;margin-top:20px}
+
+/* ---------- reveal ---------- */
+.count{
+  font-family:var(--display);font-weight:800;font-size:clamp(90px,28vw,180px);
+  text-align:center;line-height:1;color:var(--cream);
+}
+.count span{display:inline-block;animation:pop .7s ease both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}40%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:1}}
+.answer-box{text-align:center;padding:8px 0 4px}
+.answer-num{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(52px,15vw,104px);line-height:1;letter-spacing:-.03em;
+  color:var(--cream);font-variant-numeric:tabular-nums;
+}
+.answer-unit{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--green-bright);font-weight:700;margin-top:8px}
+.note{font-size:14px;color:var(--cream-dim);line-height:1.5;margin-top:16px;padding-top:16px;border-top:1px dashed rgba(255,255,255,.22)}
+
+/* the signature: distance rail */
+.rail-wrap{margin:26px 0 10px;padding:34px 14px 16px;position:relative}
+.rail{height:3px;background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.4),rgba(255,255,255,.18));border-radius:2px;position:relative}
+.pin{position:absolute;top:-30px;transform:translateX(-50%);text-align:center;z-index:3}
+.pin i{display:block;width:2px;height:40px;background:var(--cream);margin:0 auto}
+.pin b{
+  font-family:var(--body);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink);background:var(--cream);border-radius:999px;padding:3px 9px;white-space:nowrap;
+}
+.puck{
+  position:absolute;transform:translateX(-50%);
+  width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:var(--ink-3);border:2px solid var(--pale);color:var(--cream);
+  font-size:12px;font-weight:700;top:-13px;
+  animation:drop .5s cubic-bezier(.3,1.4,.5,1) both;
+}
+@keyframes drop{from{opacity:0;transform:translateX(-50%) translateY(-26px) scale(.5)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+.puck.win{border-color:var(--cream);background:var(--cream);color:var(--ink);z-index:2}
+.rail-ends{display:flex;justify-content:space-between;margin-top:16px;font-size:12px;color:#7ba58c;font-variant-numeric:tabular-nums}
+
+.rows{display:grid;gap:8px;margin-top:8px}
+.row{
+  display:grid;grid-template-columns:34px 1fr auto auto;gap:12px;align-items:center;
+  background:var(--ink-2);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:13px 15px;
+  animation:slide .4s ease both;
+}
+@keyframes slide{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+.row.first{background:linear-gradient(90deg,rgba(255,255,255,.22),rgba(255,255,255,.05));border-color:var(--cream)}
+.rk{font-family:var(--display);font-weight:800;font-size:19px;color:var(--green-bright);text-align:center}
+.row.first .rk{color:var(--cream)}
+.nm{font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs{font-variant-numeric:tabular-nums;font-size:15px;font-weight:700}
+.df{font-size:12px;color:var(--cream-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.first .df{color:#e2f5e9}
+
+/* ---------- standings ---------- */
+.st-row{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:13px 4px;border-bottom:1px solid rgba(255,255,255,.1)}
+.st-row:last-child{border-bottom:none}
+.pts{font-family:var(--display);font-weight:800;font-size:20px;color:var(--green-bright);font-variant-numeric:tabular-nums}
+
+/* ---------- final ---------- */
+.podium{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px;align-items:end;margin:24px 0 8px}
+.pod{background:var(--ink-2);border:1px solid rgba(255,255,255,.16);border-radius:14px 14px 0 0;padding:14px 8px;text-align:center}
+.pod .pn{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pp{font-family:var(--display);font-weight:800;font-size:22px;color:var(--green-bright)}
+.pod.p1{background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.06));border-color:var(--cream)}
+.pod.p1{padding:26px 8px}
+.pod.p1 .pp{color:var(--cream)}
+.pod.p2{padding-bottom:14px}
+.prize{
+  background:var(--cream);color:var(--ink);
+  border-radius:var(--rad);padding:24px;margin-top:20px;
+  border:2px solid var(--cream);
+}
+.prize .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--green)}
+.prize .v{font-family:var(--display);font-weight:800;font-size:clamp(22px,5vw,30px);line-height:1.12;margin-top:8px;letter-spacing:-.02em}
+.penalty{
+  background:var(--ink-2);border:1px dashed var(--pale);border-radius:var(--rad);padding:22px;margin-top:12px;
+}
+.penalty .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--pale)}
+.penalty .v{font-family:var(--display);font-weight:700;font-size:19px;line-height:1.25;margin-top:8px}
+
+/* ---------- mode picker / room ---------- */
+.modes{display:grid;gap:12px;margin-top:22px}
+.mode-btn{background:var(--ink-2);border:1px solid rgba(255,255,255,.16);border-radius:var(--rad);padding:20px;text-align:left;cursor:pointer;color:var(--cream);font-family:var(--body);transition:border-color .15s,background .15s}
+.mode-btn:hover:not(:disabled){border-color:var(--cream);background:var(--ink-3)}
+.mode-btn:disabled{opacity:.4;cursor:not-allowed}
+.mode-btn b{display:block;font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:-.01em;margin-bottom:5px}
+.mode-btn span{font-size:14px;color:var(--cream-dim);line-height:1.45}
+.code-box{background:var(--cream);color:var(--ink);border-radius:var(--rad);padding:22px;text-align:center}
+.code-box .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--green)}
+.code{font-family:var(--display);font-weight:800;font-size:clamp(46px,14vw,76px);letter-spacing:.16em;line-height:1.08}
+.lobby-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;min-height:42px}
+.lobby-chip{background:var(--ink-3);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:9px 16px;font-size:15px;font-weight:500;animation:rise .3s ease both}
+.empty{color:var(--cream-dim);font-size:14px}
+.waiting{text-align:center;padding:34px 10px}
+.pulse{width:12px;height:12px;border-radius:50%;background:var(--green-bright);margin:0 auto 18px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.3)}}
+.big-name{font-family:var(--display);font-weight:800;font-size:clamp(26px,6vw,38px);letter-spacing:-.02em;line-height:1.1}
+.locked-val{font-family:var(--display);font-weight:800;font-size:clamp(40px,12vw,64px);color:var(--cream);font-variant-numeric:tabular-nums;line-height:1}
+.you{outline:2px solid var(--green-bright);outline-offset:-2px}
+.code-in{text-transform:uppercase;letter-spacing:.3em;font-size:22px;text-align:center}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ MODE ============ -->
+<section class="screen on" id="s-mode">
+  <div class="head">
+    <div class="eyebrow">Ekip oyunu · 2–16 kişi</div>
+    <h1>Kim ekibin <em>efsanesi?</em></h1>
+    <p class="sub">Her turda sayısal cevabı olan bir soru çıkar. Herkes tahminini gizlice kilitler, sonra gerçek cevap açılır. En az sapan kazanır.</p>
+  </div>
+  <div class="modes">
+    <button class="mode-btn" id="m-local" type="button"><b>Tek cihazda oyna</b><span>Ekranı elden ele dolaştırın. Herkes kendi tahminini bu cihazda girer, kilitleyince gizlenir. Kurulum yok.</span></button>
+    <button class="mode-btn" id="m-host" type="button"><b>Oda kur</b><span>Moderatör sensin. Ekrandaki dört haneli kodu paylaşırsın, herkes kendi telefonundan katılıp tahminini gönderir.</span></button>
+    <button class="mode-btn" id="m-join" type="button"><b>Odaya katıl</b><span>Moderatörün verdiği kodu gir, kendi telefonundan oyna.</span></button>
+  </div>
+  <p class="sub" id="store-warn" style="margin-top:18px;display:none;color:var(--pale)"></p>
+</section>
+
+<!-- ============ LOBBY (host) ============ -->
+<section class="screen" id="s-lobby">
+  <div class="eyebrow">Oda hazır</div>
+  <h2>Kodu ekiple paylaş</h2>
+  <div class="code-box" style="margin:16px 0">
+    <div class="k">Oda kodu</div>
+    <div class="code" id="lobby-code">····</div>
+  </div>
+  <div class="panel">
+    <span class="label">Katılanlar · <span id="lobby-count">0</span></span>
+    <div class="lobby-list" id="lobby-list"><span class="empty">Henüz kimse katılmadı.</span></div>
+  </div>
+  <p class="sub" style="margin-top:14px">Herkes aynı linki açıp “Odaya katıl” desin ve bu kodu girsin. En az iki kişi katılınca başlatabilirsin.</p>
+  <button class="btn" id="lobby-start" type="button" style="margin-top:16px" disabled>Oyunu başlat</button>
+</section>
+
+<!-- ============ JOIN (player) ============ -->
+<section class="screen" id="s-join">
+  <div class="eyebrow">Odaya katıl</div>
+  <h2>Kodu ve adını gir</h2>
+  <div class="panel" style="margin-top:18px">
+    <span class="label">Oda kodu</span>
+    <input class="name-in code-in" id="join-code" maxlength="4" autocomplete="off" placeholder="ABCD">
+    <span class="label" style="margin-top:18px">Adın</span>
+    <input class="name-in" id="join-name" maxlength="24" autocomplete="off" placeholder="Ekranda böyle görüneceksin">
+    <div class="err" id="join-err"></div>
+    <button class="btn" id="join-go" type="button">Katıl</button>
+    <button class="btn btn-ghost" id="join-back" type="button" style="margin-top:10px">Geri</button>
+  </div>
+</section>
+
+<!-- ============ PLAYER VIEW ============ -->
+<section class="screen" id="s-player"><div id="pl-body"></div></section>
+
+<!-- ============ SETUP ============ -->
+<section class="screen" id="s-setup">
+  <div class="head">
+    <div class="eyebrow">Ekip oyunu · 2–16 kişi</div>
+    <h1>Kim ekibin <em>efsanesi?</em></h1>
+    <p class="sub">Her turda sayısal cevabı olan bir soru çıkar. Herkes tahminini gizlice kilitler, sonra gerçek cevap açılır. En az sapan kazanır. Telefonu ya da ekranı sırayla dolaştırın.</p>
+  </div>
+
+  <div class="panel">
+    <div id="names-block">
+      <span class="label">Oyuncular</span>
+      <div class="names" id="names"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="add-player" type="button">Oyuncu ekle</button>
+      </div>
+    </div>
+
+    <div style="margin-top:24px">
+      <span class="label">Kaç tur oynanacak?</span>
+      <div class="chips" id="rounds">
+        <button class="chip" data-r="3" type="button">3 tur</button>
+        <button class="chip" data-r="5" aria-pressed="true" type="button">5 tur</button>
+        <button class="chip" data-r="7" type="button">7 tur</button>
+        <button class="chip" data-r="10" type="button">10 tur</button>
+      </div>
+    </div>
+
+    <details>
+      <summary>Kendi sorunu ekle</summary>
+      <p class="sub" style="font-size:14px;margin-top:10px">Ekibe özel sorular en çok güleni çıkarır: “Bu odadaki toplam kardeş sayısı kaç?”, “Ofisteki kahve makinesi bugüne kadar kaç fincan yaptı?”. Eklediğin sorular ilk turlarda çıkar.</p>
+      <div class="custom-grid">
+        <input class="name-in" id="cq" placeholder="Soru" maxlength="120">
+        <div class="custom-2">
+          <input class="name-in" id="ca" placeholder="Doğru cevap (sayı)" inputmode="numeric">
+          <input class="name-in" id="cu" placeholder="Birim (kişi, kg…)" maxlength="20">
+        </div>
+        <button class="btn btn-ghost" id="add-q" type="button">Soruyu ekle</button>
+      </div>
+      <div class="custom-list" id="custom-list"></div>
+    </details>
+
+    <div class="err" id="setup-err"></div>
+    <button class="btn" id="start" type="button">Oyunu başlat</button>
+    <button class="btn btn-ghost" id="setup-back" type="button" style="margin-top:10px">Geri</button>
+  </div>
+</section>
+
+<!-- ============ ROUND ============ -->
+<section class="screen" id="s-round">
+  <div class="topbar">
+    <div class="eyebrow" id="round-label">Tur 1 / 5</div>
+    <div class="eyebrow" style="color:var(--cream-dim)" id="lock-label">0 / 10 kilitlendi</div>
+  </div>
+  <div class="qcard">
+    <div class="qtext" id="q-text"></div>
+    <div class="qunit" id="q-unit"></div>
+  </div>
+  <div class="grid" id="p-grid"></div>
+  <div class="progress" id="progress">Sırayla herkes kendi adına dokunup tahminini kilitlesin.</div>
+  <button class="btn" id="to-reveal" type="button" disabled>Cevabı aç</button>
+  <button class="btn btn-ghost" id="force-reveal" type="button" style="margin-top:10px;display:none">Beklemeyi bırak, cevabı aç</button>
+</section>
+
+<!-- ============ REVEAL ============ -->
+<section class="screen" id="s-reveal">
+  <div class="count" id="count"></div>
+  <div id="reveal-body" style="display:none">
+    <div class="eyebrow" style="text-align:center">Doğru cevap</div>
+    <div class="answer-box">
+      <div class="answer-num" id="ans-num">0</div>
+      <div class="answer-unit" id="ans-unit"></div>
+    </div>
+    <div class="rail-wrap">
+      <div class="rail" id="rail"></div>
+      <div class="rail-ends"><span id="rail-min"></span><span id="rail-max"></span></div>
+    </div>
+    <div class="rows" id="reveal-rows"></div>
+    <div class="note" id="q-note"></div>
+    <button class="btn" id="to-standings" type="button" style="margin-top:20px">Puan durumu</button>
+  </div>
+</section>
+
+<!-- ============ STANDINGS ============ -->
+<section class="screen" id="s-standings">
+  <div class="eyebrow">Genel durum</div>
+  <h2 id="st-title">Puan tablosu</h2>
+  <div class="panel" style="margin-top:18px" id="st-list"></div>
+  <button class="btn" id="next-round" type="button" style="margin-top:18px">Sonraki tur</button>
+</section>
+
+<!-- ============ FINAL ============ -->
+<section class="screen" id="s-final">
+  <div class="eyebrow">Oyun bitti</div>
+  <h1 style="font-size:clamp(32px,7.5vw,52px)">Şampiyon: <em id="champ-name"></em></h1>
+  <div class="podium" id="podium"></div>
+  <div class="prize">
+    <div class="k">Şampiyonun ödülü</div>
+    <div class="v" id="prize-text"></div>
+  </div>
+  <div class="penalty">
+    <div class="k">Sonuncunun görevi · <span id="last-name"></span></div>
+    <div class="v" id="penalty-text"></div>
+  </div>
+  <div class="panel" style="margin-top:16px" id="final-list"></div>
+  <div class="btn-row">
+    <button class="btn btn-ghost" id="again-same" type="button">Aynı ekiple tekrar</button>
+    <button class="btn btn-coral" id="again-new" type="button">Baştan kur</button>
+  </div>
+</section>
+
+</div>
+
+<!-- ============ GUESS MODAL ============ -->
+<div class="modal" id="modal">
+  <div class="modal-in">
+    <div class="eyebrow">Tahmin sırası</div>
+    <div class="mname" id="m-name"></div>
+    <div class="mq" id="m-q"></div>
+    <input class="guess-in" id="m-input" inputmode="numeric" placeholder="0" autocomplete="off">
+    <div class="munit" id="m-unit"></div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="m-cancel" type="button">Vazgeç</button>
+      <button class="btn" id="m-lock" type="button">Kilitle</button>
+    </div>
+    <p class="mhint">Kilitledikten sonra tahminin gizlenir. Ekranı bir sonraki kişiye ver.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ---------------- data ---------------- */
+const BANK = [
+  {q:"İnsan vücudunda kaç kemik vardır?",a:206,u:"kemik",n:"Bebeklikte yaklaşık 300 kemikle doğuyoruz; bazıları büyürken birleşiyor."},
+  {q:"Ay'ın Dünya'ya ortalama uzaklığı kaç kilometredir?",a:384400,u:"km",n:"Aradaki boşluğa Güneş sistemindeki tüm gezegenler yan yana sığıyor."},
+  {q:"Everest Dağı kaç metre yüksekliğinde?",a:8849,u:"metre",n:"Zirvedeki oksijen, deniz seviyesindekinin yaklaşık üçte biri kadar."},
+  {q:"Bir yıl kaç saniyedir?",a:31536000,u:"saniye",n:"365 × 24 × 60 × 60. Artık yılda 86.400 saniye daha ekleniyor."},
+  {q:"İnsan kalbi bir günde ortalama kaç kez atar?",a:100000,u:"atış",n:"Aynı kalp günde yaklaşık 7.500 litre kan pompalıyor."},
+  {q:"Dünyada yaklaşık kaç dil konuşuluyor?",a:7000,u:"dil",n:"Bunların yarısından fazlasının konuşan sayısı 10 binin altında."},
+  {q:"Nil Nehri kaç kilometre uzunluğunda?",a:6650,u:"km",n:"On bir ülkeden geçiyor."},
+  {q:"Olimpik bir yüzme havuzu kaç litre su alır?",a:2500000,u:"litre",n:"50 metre uzunluk, 25 metre genişlik, 2 metre derinlik."},
+  {q:"Işık saniyede kaç kilometre yol alır?",a:300000,u:"km",n:"Güneş'ten Dünya'ya gelmesi 8 dakika 20 saniye sürüyor."},
+  {q:"Birleşmiş Milletler'in kaç üye ülkesi var?",a:193,u:"ülke",n:"Son katılan ülke 2011'de Güney Sudan oldu."},
+  {q:"Bir ahtapotun kaç kalbi vardır?",a:3,u:"kalp",n:"İkisi solungaçlara, biri vücudun geri kalanına kan pompalıyor."},
+  {q:"Bugüne kadar kaç insan Ay'a ayak bastı?",a:12,u:"kişi",n:"Hepsi 1969–1972 arasındaki Apollo görevlerindeydi."},
+  {q:"Bir Boeing 747 kaç parçadan oluşur?",a:6000000,u:"parça",n:"Parçaların yarısından fazlası bağlantı elemanı."},
+  {q:"Türkiye'nin yüzölçümü kaç kilometrekare?",a:783562,u:"km²",n:"Fransa'nın yaklaşık 1,4 katı."},
+  {q:"Bir insan günde ortalama kaç kez göz kırpar?",a:17000,u:"kez",n:"Uyanık geçen her dakikada ortalama 15–20 kez."},
+  {q:"Bir bal arısı 1 kilogram bal için kaç çiçeği ziyaret eder?",a:4000000,u:"çiçek",n:"Tek bir arı ömrü boyunca ancak bir çay kaşığının onda biri kadar bal yapabiliyor."},
+  {q:"Bir insanın kafasında ortalama kaç saç teli vardır?",a:100000,u:"tel",n:"Günde 50–100 tel dökülmesi normal kabul ediliyor."},
+  {q:"Bir kurşun kalemle kaç kilometre çizgi çizilebilir?",a:56,u:"km",n:"Aynı kalemle yaklaşık 45.000 kelime yazılabiliyor."},
+  {q:"İnsan vücudunda kaç kas vardır?",a:600,u:"kas",n:"Sadece gülümsemek için 12 kadarı çalışıyor."},
+  {q:"Bir Big Mac kaç kaloridir?",a:563,u:"kalori",n:"Aynı kaloriyi yakmak yaklaşık bir saat tempolu yürüyüş demek."},
+  {q:"Google'da her saniye yaklaşık kaç arama yapılır?",a:99000,u:"arama",n:"Günde 8,5 milyardan fazla arama ediyor."},
+  {q:"Bir insan ömrü boyunca ortalama kaç yılını uykuda geçirir?",a:26,u:"yıl",n:"Buna ek olarak ortalama 7 yıl da uyumaya çalışarak geçiyor."},
+  {q:"Dünyanın bilinen en yaşlı ağacı kaç yaşında?",a:4850,u:"yıl",n:"Kaliforniya'daki bu çam, Mısır piramitlerinden daha yaşlı."},
+  {q:"İstanbul'un kaç ilçesi vardır?",a:39,u:"ilçe",n:"25'i Avrupa, 14'ü Anadolu yakasında."},
+  {q:"90 dakikalık bir futbol maçında top ortalama kaç dakika oyunda kalır?",a:55,u:"dakika",n:"Gerisi taç, faul, kutlama ve itirazlarla geçiyor."},
+  {q:"Zürafanın boynunda kaç omur vardır?",a:7,u:"omur",n:"İnsanla aynı sayıda; sadece her biri çok daha uzun."},
+  {q:"Dünya'nın ekvator çevresi kaç kilometredir?",a:40075,u:"km",n:"Saatte 5 km hızla durmadan yürüsen 334 gün sürerdi."},
+  {q:"Orta boy bir kümülüs bulutu kaç ton ağırlığındadır?",a:500,u:"ton",n:"Su damlacıkları o kadar küçük ki havada asılı kalabiliyorlar."},
+  {q:"Titanik'in enkazı kaç metre derinlikte bulunuyor?",a:3800,u:"metre",n:"Enkaz 1985'e kadar 73 yıl boyunca bulunamadı."},
+  {q:"Bir yetişkinin ince bağırsağı kaç metre uzunluğundadır?",a:7,u:"metre",n:"Kalın bağırsak ise sadece 1,5 metre civarında."},
+  {q:"Mona Lisa tablosu kaç santimetre yüksekliğinde?",a:77,u:"cm",n:"Çoğu kişi tabloyu ilk gördüğünde beklediğinden küçük buluyor."},
+  {q:"Eyfel Kulesi kaç metre yüksekliğinde?",a:330,u:"metre",n:"Sıcak havada metal genleştiği için 15 santime kadar uzayabiliyor."},
+  {q:"Bir arı kovanında yazın kaç arı yaşar?",a:50000,u:"arı",n:"Hepsi tek bir kraliçenin yavrusu."},
+  {q:"Bir insanın vücudunda kaç litre kan bulunur?",a:5,u:"litre",n:"Damarlar uç uca eklense 100.000 kilometreyi geçiyor."},
+  {q:"Uluslararası Uzay İstasyonu saatte kaç kilometre hızla gider?",a:28000,u:"km/saat",n:"Günde 16 kez gün doğumu görüyorlar."},
+  {q:"SAP kaç yılında kuruldu?",a:1972,u:"yıl",n:"Beş eski IBM çalışanı Mannheim'da kurdu. Tarkan da aynı yıl doğdu."},
+  {q:"SAP'ı kaç kişi kurdu?",a:5,u:"kişi",n:"Dietmar Hopp, Hasso Plattner, Klaus Tschira, Claus Wellenreuther ve Hans-Werner Hector."},
+  {q:"SAP'ın dünya genelinde kaç çalışanı var?",a:111000,u:"çalışan",n:"2025 sonu itibarıyla. 2009'da bu sayı 47 binin biraz üzerindeydi."},
+  {q:"SAP R/3 kaç yılında piyasaya çıktı?",a:1992,u:"yıl",n:"Üç katmanlı mimariyle SAP'ı mainframe'den kurtaran sürüm."},
+  {q:"SAP S/4HANA kaç yılında duyuruldu?",a:2015,u:"yıl",n:"New York Borsası'nda tanıtıldı; SAP'ın 43 yıllık tarihindeki en büyük ürün lansmanı denmişti."},
+  {q:"SAP ECC'de malzeme numarası alanı kaç karakter?",a:18,u:"karakter",n:"S/4HANA'da bu alan 40 karaktere çıkarıldı."},
+  {q:"SAP kaç yılında borsaya açıldı?",a:1988,u:"yıl",n:"Aynı yıl şirket AG'ye dönüştü."},
+  {q:"Pilsner ilk kez kaç yılında üretildi?",a:1842,u:"yıl",n:"Çekya'nın Plzeň şehrinde. Bugün dünyada içilen biranın büyük kısmı bu tarzın takipçisi."},
+  {q:"Alman Saflık Yasası (Reinheitsgebot) kaç yılında çıktı?",a:1516,u:"yıl",n:"Biranın sadece arpa, şerbetçiotu ve sudan yapılmasını şart koşuyordu; maya henüz bilinmiyordu."},
+  {q:"Çekya'da kişi başına yıllık bira tüketimi kaç litre?",a:140,u:"litre",n:"Kaynağa göre 140-145 litre. Çekya 20 yılı aşkın süredir listenin başında."},
+  {q:"Türkiye'de kişi başına yıllık bira tüketimi kaç litre?",a:11,u:"litre",n:"Çekya'nın yaklaşık on üçte biri kadar."},
+  {q:"Efes Pilsen kaç yılında üretime başladı?",a:1969,u:"yıl",n:"İlk fabrikalar İstanbul ve İzmir'de kuruldu."},
+  {q:"İstanbul'daki Bomonti bira fabrikası kaç yılında kuruldu?",a:1890,u:"yıl",n:"İsviçreli Bomonti kardeşler kurdu; bina bugün hâlâ ayakta."},
+  {q:"Manifest grubu kaç üyeden oluşuyor?",a:6,u:"üye",n:"Sueda, Hilal, Lidya, Zeynep Sude, Mina ve Esin."},
+  {q:"Manifest kaç yılında kuruldu?",a:2025,u:"yıl",n:"Big5 Türkiye yarışmasının ardından Hypers New Media tarafından kuruldu."},
+  {q:"Big5 Türkiye kampına kaç aday katıldı?",a:15,u:"aday",n:"15 adaydan 12'si finale kaldı, finalden 6 kişi Manifest oldu."},
+  {q:"Tarkan kaç yılında doğdu?",a:1972,u:"yıl",n:"Almanya'nın Alzey kentinde doğdu."},
+  {q:"Tarkan'ın ilk albümü “Yine Sensiz” kaç yılında çıktı?",a:1992,u:"yıl",n:"SAP R/3 ile aynı yıl."},
+  {q:"“Şımarık” kaç yılında yayımlandı?",a:1997,u:"yıl",n:"“Ölürüm Sana” albümünde çıktı ve Tarkan'ı Avrupa listelerine taşıdı."},
+  {q:"“Kuzu Kuzu” kaç yılında çıktı?",a:2001,u:"yıl",n:"“Karma” albümünün açılış parçasıydı."},
+  {q:"Filenin Sultanları 2025 Dünya Şampiyonası'nı kaçıncı sırada bitirdi?",a:2,u:"sıra",n:"Bangkok'taki finalde İtalya'ya 3-2 yenildiler; tarihlerindeki ilk dünya madalyası."},
+  {q:"Türkiye Milletler Ligi'nde (VNL) kaç kez şampiyon oldu?",a:2,u:"kez",n:"2023'te Çin'i, 2026'da Brezilya'yı yenerek."},
+  {q:"Filenin Sultanları VNL tarihinde toplam kaç madalya kazandı?",a:4,u:"madalya",n:"2018 gümüş, 2023 altın, 2026 altın ve bir madalya daha."},
+  {q:"Bir voleybol sahası kaç metre uzunluğundadır?",a:18,u:"metre",n:"9 metre genişlik, filenin iki yanında 9'ar metre."},
+  {q:"Filenin Sultanları kaç yılında ilk Avrupa şampiyonluğunu kazandı?",a:2023,u:"yıl",n:"Aynı yıl Milletler Ligi'ni de kazandılar; iki kupa bir sezona sığdı."},
+  {q:"Filenin Sultanları Paris 2024 Olimpiyatları'nı kaçıncı sırada bitirdi?",a:4,u:"sıra",n:"Bronz madalya maçını Brezilya'ya kaybettiler. İki yıl sonra VNL finalinde rövanşı aldılar."},
+  {q:"Türkiye Kadınlar Dünya Voleybol Şampiyonası'na ilk kez kaç yılında katıldı?",a:2006,u:"yıl",n:"O günden 2025'e kadar arka arkaya altı kez mücadele ettiler."},
+  {q:"2025 Dünya Şampiyonası finali kaç sette tamamlandı?",a:5,u:"set",n:"Türkiye ikinci seti 25-13, dördüncüyü 25-19 aldı; final seti İtalya'nın oldu."},
+  {q:"Türkiye Milletler Ligi finallerinde üst üste kaç kez yer aldı?",a:8,u:"kez",n:"2018'de başlayan organizasyonun her finalinde sahadalar."},
+  {q:"Kadınlar voleybolunda file yüksekliği kaç santimetredir?",a:224,u:"cm",n:"Erkeklerde 243 cm."},
+  {q:"Bir voleybol takımında sahada aynı anda kaç oyuncu bulunur?",a:6,u:"oyuncu",n:"Libero dahil kadro 12-14 kişi olsa da sahada altı kişi vardır."}
+];
+
+const PRIZES = [
+  "Bir hafta boyunca öğle yemeği mekânını tek başına seçme yetkisi.",
+  "Sonraki üç toplantıda “ben demiştim” deme hakkı. Sınırsız.",
+  "Ekip kahvesinde sıra atlama hakkı. Bir kullanımlık, devredilemez.",
+  "Bir e-postayı sebep göstermeden cevapsız bırakma affı.",
+  "Bir hafta boyunca ekip grubunun sabah müziğini seçme yetkisi.",
+  "Sonraki toplantıyı beş dakika erken bitirme kararı tek imzayla.",
+  "Grup fotoğrafında ön sıra garantisi. Süresiz.",
+  "Bir sonraki oyunda ilk tahmini en son yapma imtiyazı."
+];
+const PENALTIES = [
+  "Ekip grubuna bugünün motivasyon sözünü yaz. Kendi cümlelerinle.",
+  "Sonraki toplantıyı 30 saniyelik bir açılış konuşmasıyla başlat.",
+  "Kahve turunda herkesin siparişini not al ve getir.",
+  "Profil fotoğrafını bir gün boyunca patates yap.",
+  "Sonraki turun sorularını yüksek sesle ve dramatik bir tonda oku."
+];
+const TITLES = ["Kâhin","Neredeyse Kâhin","Şanslı El","Sağlam Sezgi","İyi Denedin","Paralel Evren Uzmanı"];
+
+/* ---------------- state ---------------- */
+const S = {players:[], rounds:5, custom:[], queue:[], idx:0, guesses:{}, active:null};
+const fmt = n => new Intl.NumberFormat("tr-TR").format(n);
+const $ = id => document.getElementById(id);
+const show = id => {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("on"));
+  $(id).classList.add("on");
+  window.scrollTo({top:0,behavior:"instant"});
+};
+const initials = name => name.trim().split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
+
+/* ---------------- setup ---------------- */
+function nameField(i){
+  const el = document.createElement("input");
+  el.className = "name-in";
+  el.placeholder = i + ". oyuncu";
+  el.maxLength = 24;
+  el.setAttribute("aria-label", i + ". oyuncunun adı");
+  return el;
+}
+for (let i = 1; i <= 10; i++) $("names").appendChild(nameField(i));
+
+$("add-player").addEventListener("click", () => {
+  const n = $("names").children.length;
+  if (n >= 16) { $("setup-err").textContent = "En fazla 16 oyuncu ekleyebilirsin."; return; }
+  const f = nameField(n + 1);
+  $("names").appendChild(f);
+  f.focus();
+});
+
+$("rounds").addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  [...$("rounds").children].forEach(c => c.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", "true");
+  S.rounds = +b.dataset.r;
+});
+
+function drawCustom(){
+  $("custom-list").innerHTML = "";
+  S.custom.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "custom-item";
+    d.innerHTML = `<span>${esc(c.q)} <b style="color:var(--green)">${fmt(c.a)} ${c.u}</b></span>`;
+    const x = document.createElement("button");
+    x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Soruyu sil");
+    x.onclick = () => { S.custom.splice(i, 1); drawCustom(); };
+    d.appendChild(x);
+    $("custom-list").appendChild(d);
+  });
+}
+$("add-q").addEventListener("click", () => {
+  const q = $("cq").value.trim();
+  const a = parseFloat(($("ca").value || "").replace(/[^\d]/g, ""));
+  const u = $("cu").value.trim() || "adet";
+  if (!q || !isFinite(a)) { $("setup-err").textContent = "Kendi soruna hem metin hem sayısal bir cevap gerekiyor."; return; }
+  S.custom.push({q, a, u, n:"Bu soruyu ekibiniz ekledi."});
+  $("cq").value = ""; $("ca").value = ""; $("cu").value = "";
+  $("setup-err").textContent = "";
+  drawCustom();
+});
+
+$("start").addEventListener("click", () => {
+  if (S.mode === "host") { createRoom(); return; }
+  const names = [...$("names").children].map(i => i.value.trim()).filter(Boolean);
+  if (names.length < 2) { $("setup-err").textContent = "En az iki oyuncu adı gir."; return; }
+  if (new Set(names.map(n=>n.toLocaleLowerCase("tr"))).size !== names.length) {
+    $("setup-err").textContent = "İki oyuncu aynı ada sahip olamaz."; return;
+  }
+  $("setup-err").textContent = "";
+  S.players = names.map((n, i) => ({id:i, name:n, score:0}));
+  buildQueue();
+  S.idx = 0;
+  startRound();
+});
+
+function buildQueue(){
+  const pool = BANK.slice().sort(() => Math.random() - .5);
+  S.queue = S.custom.concat(pool).slice(0, S.rounds);
+}
+
+/* ---------------- round ---------------- */
+function startRound(){
+  const q = S.queue[S.idx];
+  S.guesses = {};
+  R.seen = {};
+  $("round-label").textContent = `Tur ${S.idx + 1} / ${S.queue.length}`;
+  $("q-text").textContent = q.q;
+  $("q-unit").textContent = "Cevap birimi: " + q.u;
+  drawPlayers();
+  show("s-round");
+  if (S.mode === "host") pushRoom({phase:"guess"});
+}
+
+function drawPlayers(){
+  const g = $("p-grid");
+  g.innerHTML = "";
+  S.players.forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pcard" + (p.id in S.guesses ? " locked" : "");
+    b.innerHTML = `<span class="dot">${p.id in S.guesses ? "✓" : initials(p.name)}</span><span class="nm">${esc(p.name)}</span>`;
+    if (S.mode === "host") { b.style.cursor = "default"; }
+    else { b.onclick = () => openModal(p); }
+    g.appendChild(b);
+  });
+  const done = Object.keys(S.guesses).length;
+  $("lock-label").textContent = `${done} / ${S.players.length} kilitlendi`;
+  $("to-reveal").disabled = done < S.players.length;
+  $("progress").textContent = done < S.players.length
+    ? (S.mode === "host"
+        ? "Herkesin kendi telefonundan göndermesi bekleniyor."
+        : "Sırayla herkes kendi adına dokunup tahminini kilitlesin.")
+    : "Herkes hazır. Cevabı açabilirsin.";
+  $("force-reveal").style.display =
+    (S.mode === "host" && done > 0 && done < S.players.length) ? "block" : "none";
+}
+
+/* ---------------- modal ---------------- */
+function openModal(p){
+  S.active = p;
+  const q = S.queue[S.idx];
+  $("m-name").textContent = p.name;
+  $("m-q").textContent = q.q;
+  $("m-unit").textContent = q.u;
+  $("m-input").value = p.id in S.guesses ? S.guesses[p.id] : "";
+  $("modal").classList.add("on");
+  setTimeout(() => $("m-input").focus(), 60);
+}
+function closeModal(){ $("modal").classList.remove("on"); S.active = null; }
+$("m-cancel").addEventListener("click", closeModal);
+$("m-input").addEventListener("input", e => { e.target.value = e.target.value.replace(/[^\d]/g, "").slice(0, 15); });
+$("m-input").addEventListener("keydown", e => { if (e.key === "Enter") lockGuess(); });
+$("m-lock").addEventListener("click", lockGuess);
+function lockGuess(){
+  const v = parseInt($("m-input").value, 10);
+  if (!isFinite(v)) { $("m-input").focus(); return; }
+  S.guesses[S.active.id] = v;
+  closeModal();
+  drawPlayers();
+}
+
+/* ---------------- reveal ---------------- */
+$("to-reveal").addEventListener("click", runReveal);
+
+function runReveal(){
+  show("s-reveal");
+  $("reveal-body").style.display = "none";
+  const c = $("count");
+  let n = 3;
+  c.innerHTML = `<span>${n}</span>`;
+  const t = setInterval(() => {
+    n--;
+    if (n > 0) { c.innerHTML = `<span>${n}</span>`; }
+    else { clearInterval(t); c.innerHTML = ""; paintReveal(); }
+  }, 750);
+}
+
+function paintReveal(){
+  const q = S.queue[S.idx];
+  $("reveal-body").style.display = "block";
+  $("ans-unit").textContent = q.u;
+  $("q-note").textContent = q.n;
+
+  // odometer
+  const el = $("ans-num");
+  const dur = 900, t0 = performance.now();
+  (function tick(now){
+    const k = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(Math.round(q.a * eased));
+    if (k < 1) requestAnimationFrame(tick);
+  })(performance.now());
+
+  // ranking
+  const list = S.players
+    .filter(p => p.id in S.guesses)
+    .map(p => ({p, g:S.guesses[p.id], d:Math.abs(S.guesses[p.id] - q.a)}))
+    .sort((a, b) => a.d - b.d);
+  let rank = 0, prev = null;
+  list.forEach((r, i) => { if (r.d !== prev) { rank = i + 1; prev = r.d; } r.rank = rank; });
+
+  // score
+  const pointsFor = r => (r.rank === 1 ? 5 : r.rank === 2 ? 3 : r.rank === 3 ? 2 : 1) + (r.d === 0 ? 3 : 0);
+  list.forEach(r => { r.p.score += pointsFor(r); });
+
+  drawRail(list, q);
+
+  const rows = $("reveal-rows");
+  rows.innerHTML = "";
+  list.forEach((r, i) => {
+    const d = document.createElement("div");
+    d.className = "row" + (r.rank === 1 ? " first" : "");
+    d.style.animationDelay = ((list.length - i) * 0.12 + 0.9) + "s";
+    d.innerHTML = `<div class="rk">${r.rank}</div>
+      <div class="nm">${esc(r.p.name)}</div>
+      <div class="gs">${fmt(r.g)}</div>
+      <div class="df">${r.d === 0 ? "tam isabet" : "±" + fmt(r.d)}</div>`;
+    rows.appendChild(d);
+  });
+
+  if (S.mode === "host") publishReveal(list, q);
+}
+
+function drawRail(list, q){
+  const rail = $("rail");
+  rail.innerHTML = "";
+  const vals = list.map(r => r.g).concat([q.a]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi === lo) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * .08;
+  lo -= pad; hi += pad;
+  const pos = v => ((v - lo) / (hi - lo)) * 100;
+
+  $("rail-min").textContent = fmt(Math.round(lo));
+  $("rail-max").textContent = fmt(Math.round(hi));
+
+  const pin = document.createElement("div");
+  pin.className = "pin";
+  pin.style.left = pos(q.a) + "%";
+  pin.innerHTML = `<b>Gerçek</b><i></i>`;
+  rail.appendChild(pin);
+
+  list.slice().reverse().forEach((r, i) => {
+    const el = document.createElement("div");
+    el.className = "puck" + (r.rank === 1 ? " win" : "");
+    el.style.left = pos(r.g) + "%";
+    el.style.animationDelay = (0.9 + i * 0.09) + "s";
+    el.title = `${r.p.name}: ${fmt(r.g)}`;
+    el.textContent = initials(r.p.name);
+    rail.appendChild(el);
+  });
+}
+
+/* ---------------- standings ---------------- */
+$("to-standings").addEventListener("click", () => {
+  const last = S.idx >= S.queue.length - 1;
+  const sorted = S.players.slice().sort((a, b) => b.score - a.score);
+  $("st-title").textContent = last ? "Son durum" : `${S.idx + 1}. tur sonu`;
+  const box = $("st-list");
+  box.innerHTML = "";
+  sorted.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "st-row";
+    d.innerHTML = `<div class="rk">${i + 1}</div><div class="nm">${esc(p.name)}</div><div class="pts">${p.score}</div>`;
+    box.appendChild(d);
+  });
+  $("next-round").textContent = last ? "Kazananı gör" : "Sonraki tur";
+  if (S.mode === "host") pushRoom({phase:"standings"});
+  show("s-standings");
+});
+
+$("next-round").addEventListener("click", () => {
+  if (S.idx >= S.queue.length - 1) return showFinal();
+  S.idx++;
+  startRound();
+});
+
+/* ---------------- final ---------------- */
+function showFinal(){
+  const sorted = S.players.slice().sort((a, b) => b.score - a.score);
+  const champ = sorted[0], last = sorted[sorted.length - 1];
+  $("champ-name").textContent = champ.name;
+  $("prize-text").textContent = PRIZES[Math.floor(Math.random() * PRIZES.length)];
+  $("last-name").textContent = last.name;
+  $("penalty-text").textContent = PENALTIES[Math.floor(Math.random() * PENALTIES.length)];
+
+  const pod = $("podium");
+  pod.innerHTML = "";
+  [[sorted[1], "p2", 2], [sorted[0], "p1", 1], [sorted[2], "p3", 3]].forEach(([p, cls, r]) => {
+    if (!p) return;
+    const d = document.createElement("div");
+    d.className = "pod " + cls;
+    d.innerHTML = `<div class="pp">${r}</div><div class="pn">${esc(p.name)}</div><div class="pp" style="font-size:16px;color:var(--cream)">${p.score} puan</div>`;
+    pod.appendChild(d);
+  });
+
+  const box = $("final-list");
+  box.innerHTML = "";
+  sorted.forEach((p, i) => {
+    const title = i === sorted.length - 1 ? TITLES[TITLES.length - 1] : (TITLES[i] || "İyi Denedin");
+    const d = document.createElement("div");
+    d.className = "st-row";
+    d.innerHTML = `<div class="rk">${i + 1}</div>
+      <div><div class="nm">${esc(p.name)}</div><div class="df">${title}</div></div>
+      <div class="pts">${p.score}</div>`;
+    box.appendChild(d);
+  });
+  if (S.mode === "host") {
+    R.final = {
+      champ: champ.name,
+      last: last.name,
+      prize: $("prize-text").textContent,
+      penalty: $("penalty-text").textContent,
+      rows: sorted.map((p, i) => ({
+        name:p.name, score:p.score,
+        title:(i === sorted.length - 1 ? TITLES[TITLES.length - 1] : (TITLES[i] || "İyi Denedin"))
+      }))
+    };
+    pushRoom({phase:"final"});
+    stopPoll();
+  }
+  show("s-final");
+}
+
+$("again-same").addEventListener("click", () => {
+  S.players.forEach(p => p.score = 0);
+  R.reveal = null; R.final = null;
+  buildQueue();
+  S.idx = 0;
+  if (S.mode === "host") startHostPoll();
+  startRound();
+});
+$("again-new").addEventListener("click", () => location.reload());
+
+/* ==================== ÇOK CİHAZLI ODA MODU ==================== */
+S.mode = "local";
+const HAS_STORE = !!(window.storage && typeof window.storage.get === "function");
+const R = {code:null, pid:null, name:null, phase:"lobby", reveal:null, final:null,
+           seen:{}, sent:{}, poll:null, rendered:null, state:null};
+
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function code4(){
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 4; i++) s += A[Math.floor(Math.random() * A.length)];
+  return s;
+}
+async function sget(k, shared){
+  try { const r = await window.storage.get(k, shared !== false); return r ? JSON.parse(r.value) : null; }
+  catch (e) { return null; }
+}
+async function sset(k, v, shared){
+  try { const r = await window.storage.set(k, JSON.stringify(v), shared !== false); return !!r; }
+  catch (e) { return false; }
+}
+async function slist(prefix){
+  try {
+    const r = await window.storage.list(prefix, true);
+    return (r && r.keys ? r.keys : []).map(k => typeof k === "string" ? k : (k && k.key) || "");
+  } catch (e) { return []; }
+}
+function stopPoll(){ if (R.poll) { clearInterval(R.poll); R.poll = null; } }
+
+/* ---------- giriş ekranı ---------- */
+$("m-local").addEventListener("click", () => {
+  S.mode = "local";
+  $("names-block").style.display = "";
+  $("start").textContent = "Oyunu başlat";
+  show("s-setup");
+});
+$("m-host").addEventListener("click", () => {
+  S.mode = "host";
+  $("names-block").style.display = "none";
+  $("start").textContent = "Odayı kur";
+  $("setup-err").textContent = "";
+  show("s-setup");
+});
+$("m-join").addEventListener("click", () => { show("s-join"); });
+$("setup-back").addEventListener("click", () => { S.mode = "local"; show("s-mode"); });
+$("join-back").addEventListener("click", () => show("s-mode"));
+
+if (!HAS_STORE) {
+  $("m-host").disabled = true;
+  $("m-join").disabled = true;
+  $("store-warn").style.display = "block";
+  $("store-warn").textContent =
+    "Oda modu ortak bir depolama gerektiriyor ve yalnızca Claude üzerinden yayınlanan sürümde çalışıyor. Dosyayı kendi sunucuna yüklediysen tek cihaz modunu kullan.";
+}
+
+/* ---------- moderatör: oda ---------- */
+async function createRoom(){
+  buildQueue();
+  S.idx = 0;
+  S.players = [];
+  R.code = code4();
+  R.phase = "lobby";
+  R.reveal = null; R.final = null; R.seen = {};
+  $("lobby-code").textContent = R.code;
+  renderLobby();
+  show("s-lobby");
+  await pushRoom({phase:"lobby"});
+  startHostPoll();
+}
+
+async function pushRoom(extra){
+  if (S.mode !== "host" || !R.code) return;
+  const q = S.queue[S.idx];
+  const st = {
+    code:R.code,
+    phase:(extra && extra.phase) || R.phase,
+    round:S.idx,
+    total:S.queue.length,
+    q: q ? {q:q.q, u:q.u} : null,
+    players:S.players.map(p => ({id:p.id, name:p.name, score:p.score})),
+    reveal:R.reveal,
+    final:R.final,
+    ts:Date.now()
+  };
+  R.phase = st.phase;
+  await sset("room:" + R.code, st);
+}
+
+function startHostPoll(){
+  stopPoll();
+  R.poll = setInterval(hostTick, 2500);
+}
+
+async function hostTick(){
+  if (S.mode !== "host") return;
+  if (R.phase === "lobby") {
+    const keys = await slist("room:" + R.code + ":p:");
+    let changed = false;
+    for (const k of keys) {
+      const pid = k.split(":").pop();
+      if (!pid || S.players.some(x => x.id === pid)) continue;
+      const v = await sget(k);
+      if (v && v.name) { S.players.push({id:pid, name:v.name, score:0}); changed = true; }
+    }
+    if (changed) { renderLobby(); pushRoom({phase:"lobby"}); }
+  } else if (R.phase === "guess") {
+    const pre = "room:" + R.code + ":g:" + S.idx + ":";
+    const keys = await slist(pre);
+    let changed = false;
+    for (const k of keys) {
+      const pid = k.slice(pre.length);
+      if (!pid || (pid in S.guesses)) continue;
+      const v = await sget(k);
+      if (v && isFinite(v.guess)) { S.guesses[pid] = v.guess; changed = true; }
+    }
+    if (changed) drawPlayers();
+  }
+}
+
+function renderLobby(){
+  const el = $("lobby-list");
+  $("lobby-count").textContent = S.players.length;
+  if (!S.players.length) {
+    el.innerHTML = '<span class="empty">Henüz kimse katılmadı.</span>';
+  } else {
+    el.innerHTML = "";
+    S.players.forEach(p => {
+      const d = document.createElement("span");
+      d.className = "lobby-chip";
+      d.textContent = p.name;
+      el.appendChild(d);
+    });
+  }
+  $("lobby-start").disabled = S.players.length < 2;
+}
+$("lobby-start").addEventListener("click", () => { if (S.players.length >= 2) startRound(); });
+$("force-reveal").addEventListener("click", () => {
+  if (Object.keys(S.guesses).length) runReveal();
+});
+
+function publishReveal(list, q){
+  R.reveal = {
+    round:S.idx, a:q.a, u:q.u, note:q.n,
+    rows:list.map(r => ({name:r.p.name, g:r.g, d:r.d, rank:r.rank}))
+  };
+  pushRoom({phase:"reveal"});
+}
+
+/* ---------- oyuncu: katıl ---------- */
+$("join-code").addEventListener("input", e => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+});
+$("join-name").addEventListener("keydown", e => { if (e.key === "Enter") joinRoom(); });
+$("join-go").addEventListener("click", joinRoom);
+
+async function joinRoom(){
+  const code = ($("join-code").value || "").trim().toUpperCase();
+  const name = ($("join-name").value || "").trim();
+  if (code.length !== 4 || !name) { $("join-err").textContent = "Kodu ve adını gir."; return; }
+  $("join-err").textContent = "Bağlanılıyor…";
+  const room = await sget("room:" + code);
+  if (!room) { $("join-err").textContent = "Bu kodla bir oda bulunamadı. Kodu tekrar kontrol et."; return; }
+  let pid = null;
+  const mine = await sget("me:" + code, false);
+  if (mine && mine.pid) pid = mine.pid;
+  if (!pid) pid = "p" + Math.random().toString(36).slice(2, 9);
+  R.code = code; R.pid = pid; R.name = name; R.sent = {}; R.rendered = null;
+  S.mode = "player";
+  const ok = await sset("room:" + code + ":p:" + pid, {name});
+  if (!ok) { $("join-err").textContent = "Katılamadık. Bir kez daha dene."; return; }
+  await sset("me:" + code, {pid, name}, false);
+  $("join-err").textContent = "";
+  show("s-player");
+  R.state = room;
+  renderPlayer(room);
+  playerTick();
+  stopPoll();
+  R.poll = setInterval(playerTick, 2500);
+}
+
+async function playerTick(){
+  if (S.mode !== "player") return;
+  const st = await sget("room:" + R.code);
+  if (st) { R.state = st; renderPlayer(st); }
+}
+
+async function sendGuess(){
+  const v = parseInt($("pl-in").value, 10);
+  if (!isFinite(v)) { $("pl-in").focus(); return; }
+  const st = R.state || {round:0};
+  const btn = $("pl-send");
+  btn.disabled = true; btn.textContent = "Gönderiliyor…";
+  const ok = await sset("room:" + R.code + ":g:" + st.round + ":" + R.pid, {name:R.name, guess:v});
+  if (!ok) { btn.disabled = false; btn.textContent = "Tekrar dene"; return; }
+  R.sent[st.round] = v;
+  R.rendered = null;
+  renderPlayer(st);
+}
+
+function renderPlayer(st){
+  const sent = R.sent[st.round];
+  const key = [st.phase, st.round, sent === undefined ? 0 : 1,
+               st.reveal ? st.reveal.round : "-", st.players ? st.players.length : 0].join("|");
+  if (key === R.rendered) return;
+  R.rendered = key;
+  const b = $("pl-body");
+
+  if (st.phase === "lobby") {
+    const names = (st.players || []).map(p => '<span class="lobby-chip">' + esc(p.name) + "</span>").join("");
+    b.innerHTML =
+      '<div class="eyebrow">Oda ' + esc(st.code) + '</div>' +
+      '<h2 style="margin-top:6px">Katıldın, ' + esc(R.name) + "</h2>" +
+      '<div class="waiting"><div class="pulse"></div>' +
+      '<p class="sub" style="margin:0 auto">Moderatörün oyunu başlatmasını bekle.</p></div>' +
+      '<div class="panel"><span class="label">Odadakiler</span>' +
+      '<div class="lobby-list">' + (names || '<span class="empty">Sadece sen varsın.</span>') + "</div></div>";
+    return;
+  }
+
+  if (st.phase === "guess") {
+    if (sent === undefined) {
+      b.innerHTML =
+        '<div class="topbar"><div class="eyebrow">Tur ' + (st.round + 1) + " / " + st.total + "</div>" +
+        '<div class="eyebrow" style="color:var(--cream-dim)">' + esc(R.name) + "</div></div>" +
+        '<div class="qcard"><div class="qtext">' + esc(st.q ? st.q.q : "") + "</div>" +
+        '<div class="qunit">Cevap birimi: ' + esc(st.q ? st.q.u : "") + "</div></div>" +
+        '<input class="guess-in" id="pl-in" inputmode="numeric" placeholder="0" autocomplete="off">' +
+        '<div class="munit" style="text-align:center">' + esc(st.q ? st.q.u : "") + "</div>" +
+        '<button class="btn" id="pl-send" type="button" style="margin-top:24px">Tahminimi gönder</button>' +
+        '<p class="mhint" style="text-align:center">Gönderdikten sonra değiştiremezsin.</p>';
+      const inp = $("pl-in");
+      inp.addEventListener("input", e => { e.target.value = e.target.value.replace(/[^\d]/g, "").slice(0, 15); });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") sendGuess(); });
+      $("pl-send").addEventListener("click", sendGuess);
+      setTimeout(() => inp.focus(), 80);
+    } else {
+      b.innerHTML =
+        '<div class="eyebrow">Tur ' + (st.round + 1) + " / " + st.total + "</div>" +
+        '<h2 style="margin-top:6px">Tahminin kilitlendi</h2>' +
+        '<div class="waiting"><div class="locked-val">' + fmt(sent) + "</div>" +
+        '<div class="munit">' + esc(st.q ? st.q.u : "") + "</div></div>" +
+        '<div class="waiting" style="padding-top:0"><div class="pulse"></div>' +
+        '<p class="sub" style="margin:0 auto">Diğer oyuncular bekleniyor. Cevabı moderatör açacak.</p></div>';
+    }
+    return;
+  }
+
+  if (st.phase === "reveal" && st.reveal) {
+    const rv = st.reveal;
+    const rows = rv.rows.map(r =>
+      '<div class="row' + (r.rank === 1 ? " first" : "") + (r.name === R.name ? " you" : "") + '">' +
+      '<div class="rk">' + r.rank + "</div>" +
+      '<div class="nm">' + esc(r.name) + "</div>" +
+      '<div class="gs">' + fmt(r.g) + "</div>" +
+      '<div class="df">' + (r.d === 0 ? "tam isabet" : "±" + fmt(r.d)) + "</div></div>").join("");
+    b.innerHTML =
+      '<div class="eyebrow" style="text-align:center">Doğru cevap</div>' +
+      '<div class="answer-box"><div class="answer-num">' + fmt(rv.a) + "</div>" +
+      '<div class="answer-unit">' + esc(rv.u) + "</div></div>" +
+      '<div class="rows" style="margin-top:22px">' + rows + "</div>" +
+      '<div class="note">' + esc(rv.note) + "</div>";
+    return;
+  }
+
+  if (st.phase === "standings") {
+    const sorted = (st.players || []).slice().sort((a, b2) => b2.score - a.score);
+    b.innerHTML =
+      '<div class="eyebrow">Genel durum</div><h2>Puan tablosu</h2>' +
+      '<div class="panel" style="margin-top:18px">' +
+      sorted.map((p, i) =>
+        '<div class="st-row' + (p.name === R.name ? " you" : "") + '"><div class="rk">' + (i + 1) + "</div>" +
+        '<div class="nm">' + esc(p.name) + '</div><div class="pts">' + p.score + "</div></div>").join("") +
+      "</div>" +
+      '<div class="waiting"><div class="pulse"></div>' +
+      '<p class="sub" style="margin:0 auto">Sonraki turu moderatör başlatacak.</p></div>';
+    return;
+  }
+
+  if (st.phase === "final" && st.final) {
+    const f = st.final;
+    b.innerHTML =
+      '<div class="eyebrow">Oyun bitti</div>' +
+      '<h1 style="font-size:clamp(32px,7.5vw,52px)">Şampiyon: <em>' + esc(f.champ) + "</em></h1>" +
+      '<div class="prize"><div class="k">Şampiyonun ödülü</div><div class="v">' + esc(f.prize) + "</div></div>" +
+      '<div class="penalty"><div class="k">Sonuncunun görevi · ' + esc(f.last) + "</div>" +
+      '<div class="v">' + esc(f.penalty) + "</div></div>" +
+      '<div class="panel" style="margin-top:16px">' +
+      f.rows.map((p, i) =>
+        '<div class="st-row' + (p.name === R.name ? " you" : "") + '"><div class="rk">' + (i + 1) + "</div>" +
+        '<div><div class="nm">' + esc(p.name) + '</div><div class="df">' + esc(p.title) + "</div></div>" +
+        '<div class="pts">' + p.score + "</div></div>").join("") +
+      "</div>";
+    stopPoll();
+    return;
+  }
+}
+
+</script>
+</body>
+</html>
